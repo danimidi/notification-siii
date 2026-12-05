@@ -3,6 +3,7 @@ package httpadapter
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"notifications/internal/application"
@@ -23,7 +24,7 @@ type postEventResponse struct {
 
 func (h *Handler) postEvents(w http.ResponseWriter, r *http.Request) {
 	var req postEventRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(r.Body, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid JSON body"})
 		return
 	}
@@ -54,4 +55,16 @@ func (h *Handler) postEvents(w http.ResponseWriter, r *http.Request) {
 		ID:                   result.EventID,
 		NotificationsCreated: result.NotificationsCreated,
 	})
+}
+
+// decodeJSON decodes a single JSON value and rejects any data after it.
+func decodeJSON(r io.Reader, v any) error {
+	dec := json.NewDecoder(r)
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return errors.New("unexpected data after JSON value")
+	}
+	return nil
 }
