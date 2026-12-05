@@ -149,3 +149,42 @@ func TestPostEvents_RetryWithReorderedUserIDs_ReturnsOriginalResponse(t *testing
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 }
+
+func TestPostEvents_InvalidUserIDs_ReturnsBadRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"missing", `{"event_id":"e1","type":"order.shipped","payload":{"order_id":"42"}}`},
+		{"empty list", `{"event_id":"e1","user_ids":[],"type":"order.shipped","payload":{"order_id":"42"}}`},
+		{"empty element", `{"event_id":"e1","user_ids":["u1",""],"type":"order.shipped","payload":{"order_id":"42"}}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, handler := newTestHandler()
+
+			rec := postEvent(handler, tt.body)
+
+			assertBadRequest(t, rec)
+			for _, userID := range []string{"u1", ""} {
+				if got := store.NotificationsFor(userID); len(got) != 0 {
+					t.Errorf("notifications for %q = %d, want 0", userID, len(got))
+				}
+			}
+		})
+	}
+}
+
+func assertBadRequest(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	var resp struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || resp.Error == "" {
+		t.Errorf("body = %q, want {\"error\": <non-empty>}", rec.Body.String())
+	}
+}
