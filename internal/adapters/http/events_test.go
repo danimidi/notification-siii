@@ -103,3 +103,37 @@ func TestPostEvents_RetryWithSameBody_ReturnsOriginalResponse(t *testing.T) {
 		}
 	}
 }
+
+func TestPostEvents_SameIDWithDifferentContent_ReturnsConflict(t *testing.T) {
+	original := `{"event_id":"e1","user_ids":["u1","u2"],"type":"order.shipped","payload":{"order_id":"42"}}`
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"different type", `{"event_id":"e1","user_ids":["u1","u2"],"type":"order.cancelled","payload":{"order_id":"42"}}`},
+		{"different payload", `{"event_id":"e1","user_ids":["u1","u2"],"type":"order.shipped","payload":{"order_id":"43"}}`},
+		{"different user_ids", `{"event_id":"e1","user_ids":["u1","u3"],"type":"order.shipped","payload":{"order_id":"42"}}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, handler := newTestHandler()
+			postEvent(handler, original)
+			before := map[string][]domain.Notification{}
+			for _, userID := range []string{"u1", "u2", "u3"} {
+				before[userID] = store.NotificationsFor(userID)
+			}
+
+			rec := postEvent(handler, tt.body)
+
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
+			}
+			for userID, want := range before {
+				if got := store.NotificationsFor(userID); !reflect.DeepEqual(got, want) {
+					t.Errorf("notifications for %s = %+v, want %+v", userID, got, want)
+				}
+			}
+		})
+	}
+}
