@@ -44,7 +44,7 @@ Un cliente necesita notificar algo a varios usuarios con una sola petición. `PO
 | AC-03 | Dado que `e1` ya se procesó, cuando se repite `POST /events` con el mismo body, entonces responde `200` con el mismo body que la primera vez y no se crean notificaciones nuevas. | `internal/adapters/http/events_test.go::TestPostEvents_RetryWithSameBody_ReturnsOriginalResponse` |
 | AC-04 | Dado que `e1` ya se procesó, cuando se envía `e1` con un `type`, `payload` o conjunto de `user_ids` distinto, entonces responde `409` y las notificaciones existentes no cambian. | `internal/adapters/http/events_test.go::TestPostEvents_SameIDWithDifferentContent_ReturnsConflict` |
 | AC-05 | Dado `user_ids` ausente, vacío (`[]`) o con un elemento `""`, cuando se hace `POST /events`, entonces responde `400` con `{"error": ...}` y no se crean notificaciones. | `internal/adapters/http/events_test.go::TestPostEvents_InvalidUserIDs_ReturnsBadRequest` |
-| AC-06 | Dado `event_id` o `type` ausente o vacío, o `payload` ausente o que no es un objeto (`null`, `[]`, `"x"`), cuando se hace `POST /events`, entonces responde `400` con `{"error": ...}` y no se crean notificaciones. | TBD |
+| AC-06 | Dado `event_id` o `type` ausente o vacío, o `payload` ausente o que no es un objeto (`null`, `[]`, `"x"`), cuando se hace `POST /events`, entonces responde `400` con `{"error": ...}` y no se crean notificaciones. | `internal/adapters/http/events_test.go::TestPostEvents_InvalidEventFields_ReturnsBadRequest` |
 | AC-07 | Dado un body que no es JSON válido, cuando se hace `POST /events`, entonces responde `400` con `{"error": ...}`. | TBD |
 | AC-08 | Dadas 10 peticiones concurrentes idénticas con `event_id: "e1"` y `user_ids: ["u1"]`, cuando se procesan, entonces exactamente una responde `201`, las demás `200`, y `u1` tiene exactamente una notificación. | TBD |
 
@@ -61,6 +61,6 @@ Un cliente necesita notificar algo a varios usuarios con una sola petición. `PO
 - AC-03 → `internal/adapters/http/events_test.go::TestPostEvents_RetryWithSameBody_ReturnsOriginalResponse`
 - AC-04 → `internal/adapters/http/events_test.go::TestPostEvents_SameIDWithDifferentContent_ReturnsConflict` (decisión "mismo contenido": `TestPostEvents_RetryWithReorderedUserIDs_ReturnsOriginalResponse`)
 - AC-05 → `internal/adapters/http/events_test.go::TestPostEvents_InvalidUserIDs_ReturnsBadRequest`
-- AC-06 → TBD
+- AC-06 → `internal/adapters/http/events_test.go::TestPostEvents_InvalidEventFields_ReturnsBadRequest`
 - AC-07 → TBD
 - AC-08 → TBD

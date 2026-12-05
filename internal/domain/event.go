@@ -24,6 +24,15 @@ type Event struct {
 // NewEvent validates the event data and removes duplicated recipients,
 // keeping the order of first appearance.
 func NewEvent(id string, userIDs []string, eventType string, payload map[string]any) (Event, error) {
+	if id == "" {
+		return Event{}, fmt.Errorf("%w: event_id is required", ErrInvalidEvent)
+	}
+	if eventType == "" {
+		return Event{}, fmt.Errorf("%w: type is required", ErrInvalidEvent)
+	}
+	if payload == nil {
+		return Event{}, fmt.Errorf("%w: payload must be a JSON object", ErrInvalidEvent)
+	}
 	if len(userIDs) == 0 {
 		return Event{}, fmt.Errorf("%w: user_ids must not be empty", ErrInvalidEvent)
 	}
