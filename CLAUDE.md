@@ -43,11 +43,28 @@ Servicio de notificaciones en Go con los datos en memoria, sin base de datos ni 
 ### Arquitectura hexagonal
 
 - **Dominio**: entidades y reglas de negocio en Go puro. No importa `net/http` ni ningún adaptador.
-- **Puertos**: interfaces que define el dominio o la capa de aplicación, como el almacenamiento de eventos y notificaciones o la espera de notificaciones nuevas.
+- **Aplicación**: casos de uso y puertos, es decir, las interfaces que necesitan los casos de uso, como el almacenamiento de eventos y notificaciones o la espera de notificaciones nuevas.
 - **Adaptadores de entrada**: handlers HTTP. Solo traducen HTTP ↔ casos de uso, sin lógica de negocio.
 - **Adaptadores de salida**: implementación en memoria de los puertos.
-- Las dependencias apuntan hacia el dominio. El cableado se hace en `main`.
+- Las dependencias apuntan hacia el dominio: `adapters` → `application` → `domain`. El cableado se hace en `cmd/server`.
 - Crea un puerto solo cuando haya un adaptador real o un test que lo necesite.
+
+### Estructura
+
+Módulo Go `notifications` (Go 1.26).
+
+```
+cmd/server/                 # main: wiring and HTTP server startup
+internal/domain/            # entities and business rules
+internal/application/       # use cases and ports (interfaces)
+internal/adapters/http/     # inbound adapter: HTTP handlers
+internal/adapters/memory/   # outbound adapter: in-memory storage
+specs/                      # specs with acceptance criteria
+```
+
+- Los tests van junto al código que prueban (`*_test.go` en el mismo paquete).
+- Los `.gitkeep` solo existen para versionar carpetas vacías. Bórralos cuando la carpeta tenga su primer archivo.
+- No crees carpetas nuevas en `internal/` sin una necesidad concreta.
 
 ### Tests y concurrencia
 
