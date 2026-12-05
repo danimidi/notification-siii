@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	httpadapter "notifications/internal/adapters/http"
@@ -241,5 +242,37 @@ func TestPostEvents_MalformedJSON_ReturnsBadRequest(t *testing.T) {
 				t.Errorf("notifications for u1 = %d, want 0", len(got))
 			}
 		})
+	}
+}
+
+func TestPostEvents_ConcurrentRetries_CreateNotificationsOnce(t *testing.T) {
+	store, handler := newTestHandler()
+	body := `{"event_id":"e1","user_ids":["u1"],"type":"order.shipped","payload":{"order_id":"42"}}`
+	const requests = 10
+
+	start := make(chan struct{})
+	codes := make(chan int, requests)
+	var wg sync.WaitGroup
+	for range requests {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			codes <- postEvent(handler, body).Code
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(codes)
+
+	count := map[int]int{}
+	for code := range codes {
+		count[code]++
+	}
+	if count[http.StatusCreated] != 1 || count[http.StatusOK] != requests-1 {
+		t.Errorf("status counts = %v, want {201:1 200:%d}", count, requests-1)
+	}
+	if got := store.NotificationsFor("u1"); len(got) != 1 {
+		t.Errorf("notifications for u1 = %d, want 1", len(got))
 	}
 }
