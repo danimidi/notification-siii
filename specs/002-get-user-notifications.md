@@ -45,14 +45,14 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 | AC-05 | Dado un timeout de 100 ms, `u1` sin notificaciones y una petición sin cursor, cuando vence el timeout, entonces responde `200` con `[]` y un `next_cursor`. Si después se crea `e1` para `u1`, un `GET` con ese cursor devuelve `e1`. | `internal/adapters/http/notifications_test.go::TestGetNotifications_UserWithoutNotifications_TimeoutCursorFindsLaterOnes` |
 | AC-06 | Dada una petición de `u1` esperando con timeout de 100 ms, cuando `POST /events` crea una notificación solo para `u2`, entonces la petición de `u1` responde `[]` al vencer el timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest` |
 | AC-07 | Dado `cursor=abc`, cuando se hace `GET /users/u1/notifications`, entonces responde `400` con `{"error": ...}` sin esperar el timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting` |
-| AC-08 | Dadas dos peticiones de `u1` esperando con el mismo cursor, cuando `POST /events` crea `e1` para `u1`, entonces ambas responden antes del timeout con `e1`. Si el cliente cancela una petición mientras espera, el handler termina antes del timeout. | TBD |
+| AC-08 | Dadas dos peticiones de `u1` esperando con el mismo cursor, cuando `POST /events` crea `e1` para `u1`, entonces ambas responden antes del timeout con `e1`. Si el cliente cancela una petición mientras espera, el handler termina antes del timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_ConcurrentWaitersAndCancellation` |
 
 ## Decisiones de diseño
 
 - **Decisión:** el cursor es la posición en la lista de notificaciones del usuario, codificada como string. La lista solo crece, así que la posición nunca cambia de significado. **Trade-off:** un cliente podría fabricar un cursor válido. No importa mientras no haya autenticación. Un id de notificación sería más robusto, pero exige indexar.
 - **Decisión:** al guardar notificaciones, el almacenamiento despierta a las peticiones que esperan por ese usuario. No hay consultas periódicas. **Trade-off:** hay más código concurrente que probar, pero no hay latencia de sondeo ni CPU gastada en bucles.
-- **Decisión:** el timeout se inyecta al construir el handler. `main` usa 30 s y los tests usan valores cortos. **Trade-off:** no se puede cambiar sin recompilar. Es lo pedido: una variable interna.
-- **Decisión:** al apagar el servidor se cancelan las esperas abiertas para que el apagado no tarde hasta 30 s. **Trade-off:** esas peticiones se cortan sin respuesta. El cliente reintenta con su cursor y no pierde nada.
+- **Decisión:** el timeout se inyecta al construir el caso de uso (`application.NewGetNotifications`), porque es una regla de la aplicación y no del transporte HTTP. `main` usa 30 s y los tests usan valores cortos. **Trade-off:** no se puede cambiar sin recompilar. Es lo pedido: una variable interna.
+- **Decisión:** al apagar el servidor se cancelan las esperas abiertas para que el apagado no tarde hasta 30 s. **Trade-off:** esas peticiones reciben `503` con `{"error": ...}` en vez de una lista. El cliente reintenta con su cursor y no pierde nada.
 - **Decisión:** la notificación no incluye `user_id`, porque ya está en la ruta.
 
 ## Trazabilidad AC → test
@@ -64,4 +64,4 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 - AC-05 → `internal/adapters/http/notifications_test.go::TestGetNotifications_UserWithoutNotifications_TimeoutCursorFindsLaterOnes`
 - AC-06 → `internal/adapters/http/notifications_test.go::TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest`
 - AC-07 → `internal/adapters/http/notifications_test.go::TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting`
-- AC-08 → TBD
+- AC-08 → `internal/adapters/http/notifications_test.go::TestGetNotifications_ConcurrentWaitersAndCancellation`

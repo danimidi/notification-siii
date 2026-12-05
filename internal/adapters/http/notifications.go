@@ -28,6 +28,12 @@ func (h *Handler) getUserNotifications(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := h.getNotifications.Execute(r.Context(), r.PathValue("id"), position)
+	if err != nil && r.Context().Err() != nil {
+		// The client went away or the server is shutting down: the client
+		// can retry with the same cursor without losing notifications.
+		writeJSON(w, http.StatusServiceUnavailable, errorResponse{Error: "request cancelled"})
+		return
+	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal error"})
 		return
