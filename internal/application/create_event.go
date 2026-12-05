@@ -38,16 +38,10 @@ func NewCreateEvent(store EventStore) *CreateEvent {
 }
 
 func (uc *CreateEvent) Execute(ctx context.Context, cmd CreateEventCommand) (CreateEventResult, error) {
-	userIDs := make([]string, 0, len(cmd.UserIDs))
-	seen := make(map[string]bool, len(cmd.UserIDs))
-	for _, userID := range cmd.UserIDs {
-		if seen[userID] {
-			continue
-		}
-		seen[userID] = true
-		userIDs = append(userIDs, userID)
+	event, err := domain.NewEvent(cmd.EventID, cmd.UserIDs, cmd.Type, cmd.Payload)
+	if err != nil {
+		return CreateEventResult{}, err
 	}
-	event := domain.Event{ID: cmd.EventID, UserIDs: userIDs, Type: cmd.Type, Payload: cmd.Payload}
 
 	stored, created, err := uc.store.SaveEvent(ctx, event, event.Notifications())
 	if err != nil {
