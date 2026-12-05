@@ -62,6 +62,7 @@ internal/adapters/memory/   # outbound adapter: in-memory storage
 specs/                      # specs with acceptance criteria
 ```
 
+- Arranca el servidor con `go run ./cmd/server`. Escucha en el puerto de la variable `PORT` (por defecto `8080`) y se apaga ordenadamente con SIGINT o SIGTERM.
 - Los tests van junto al código que prueban (`*_test.go` en el mismo paquete).
 - Los `.gitkeep` solo existen para versionar carpetas vacías. Bórralos cuando la carpeta tenga su primer archivo.
 - No crees carpetas nuevas en `internal/` sin una necesidad concreta.
