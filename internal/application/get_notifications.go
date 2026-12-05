@@ -33,12 +33,22 @@ type GetNotificationsResult struct {
 }
 
 func (uc *GetNotifications) Execute(ctx context.Context, userID string, position int) (GetNotificationsResult, error) {
-	notifications, _, err := uc.store.NotificationsAfter(ctx, userID, position)
-	if err != nil {
-		return GetNotificationsResult{}, err
+	for {
+		notifications, changed, err := uc.store.NotificationsAfter(ctx, userID, position)
+		if err != nil {
+			return GetNotificationsResult{}, err
+		}
+		if len(notifications) > 0 {
+			return GetNotificationsResult{
+				Notifications: notifications,
+				NextPosition:  position + len(notifications),
+			}, nil
+		}
+
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return GetNotificationsResult{}, ctx.Err()
+		}
 	}
-	return GetNotificationsResult{
-		Notifications: notifications,
-		NextPosition:  position + len(notifications),
-	}, nil
 }

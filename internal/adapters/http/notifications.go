@@ -17,7 +17,17 @@ type notificationsResponse struct {
 }
 
 func (h *Handler) getUserNotifications(w http.ResponseWriter, r *http.Request) {
-	result, err := h.getNotifications.Execute(r.Context(), r.PathValue("id"), 0)
+	position := 0
+	if cursor := r.URL.Query().Get("cursor"); cursor != "" {
+		p, err := strconv.Atoi(cursor)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid cursor"})
+			return
+		}
+		position = p
+	}
+
+	result, err := h.getNotifications.Execute(r.Context(), r.PathValue("id"), position)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal error"})
 		return
