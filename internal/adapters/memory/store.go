@@ -37,6 +37,10 @@ func (s *Store) SaveEvent(ctx context.Context, event domain.Event, notifications
 	return event, true, nil
 }
 
+func (s *Store) NotificationsAfter(ctx context.Context, userID string, position int) ([]domain.Notification, <-chan struct{}, error) {
+	return nil, nil, nil
+}
+
 // NotificationsFor returns a copy of the user's notifications in creation order.
 func (s *Store) NotificationsFor(userID string) []domain.Notification {
 	s.mu.Lock()

@@ -1,0 +1,83 @@
+package httpadapter_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"reflect"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+type notificationJSON struct {
+	EventID string         `json:"event_id"`
+	Type    string         `json:"type"`
+	Payload map[string]any `json:"payload"`
+}
+
+type notificationsResponse struct {
+	Notifications []notificationJSON `json:"notifications"`
+	NextCursor    string             `json:"next_cursor"`
+}
+
+// createEvent posts an event of type "order.shipped" whose payload carries the event ID.
+func createEvent(t *testing.T, handler http.Handler, eventID string, userIDs ...string) {
+	t.Helper()
+	ids, _ := json.Marshal(userIDs)
+	body := `{"event_id":"` + eventID + `","user_ids":` + string(ids) + `,"type":"order.shipped","payload":{"order_id":"` + eventID + `"}}`
+	if rec := postEvent(handler, body); rec.Code != http.StatusCreated {
+		t.Fatalf("create event %s: status = %d, body = %s", eventID, rec.Code, rec.Body.String())
+	}
+}
+
+func notification(eventID string) notificationJSON {
+	return notificationJSON{EventID: eventID, Type: "order.shipped", Payload: map[string]any{"order_id": eventID}}
+}
+
+func getNotifications(handler http.Handler, userID, cursor string) *httptest.ResponseRecorder {
+	target := "/users/" + userID + "/notifications"
+	if cursor != "" {
+		target += "?cursor=" + url.QueryEscape(cursor)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+	return rec
+}
+
+func decodeNotifications(t *testing.T, rec *httptest.ResponseRecorder) notificationsResponse {
+	t.Helper()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d (body %s)", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	var resp notificationsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response %q: %v", rec.Body.String(), err)
+	}
+	return resp
+}
+
+// Tests run inside synctest bubbles: time is fake, so timeouts elapse
+// instantly and "responds immediately" means no fake time has passed.
+
+func TestGetNotifications_WithoutCursor_ReturnsExistingNotificationsImmediately(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, handler := newTestHandler()
+		createEvent(t, handler, "e1", "u1")
+		createEvent(t, handler, "e2", "u1")
+		start := time.Now()
+
+		resp := decodeNotifications(t, getNotifications(handler, "u1", ""))
+
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Errorf("responded after %v, want immediately", elapsed)
+		}
+		if want := []notificationJSON{notification("e1"), notification("e2")}; !reflect.DeepEqual(resp.Notifications, want) {
+			t.Errorf("notifications = %+v, want %+v", resp.Notifications, want)
+		}
+		if resp.NextCursor == "" {
+			t.Error("next_cursor is empty")
+		}
+	})
+}

@@ -9,12 +9,13 @@ import (
 
 // Handler exposes the application use cases over HTTP.
 type Handler struct {
-	mux         *http.ServeMux
-	createEvent *application.CreateEvent
+	mux              *http.ServeMux
+	createEvent      *application.CreateEvent
+	getNotifications *application.GetNotifications
 }
 
-func NewHandler(createEvent *application.CreateEvent) *Handler {
-	h := &Handler{mux: http.NewServeMux(), createEvent: createEvent}
+func NewHandler(createEvent *application.CreateEvent, getNotifications *application.GetNotifications) *Handler {
+	h := &Handler{mux: http.NewServeMux(), createEvent: createEvent, getNotifications: getNotifications}
 	h.mux.HandleFunc("POST /events", h.postEvents)
 	return h
 }

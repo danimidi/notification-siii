@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	httpadapter "notifications/internal/adapters/http"
 	"notifications/internal/adapters/memory"
@@ -20,9 +21,15 @@ type eventResponse struct {
 	NotificationsCreated int    `json:"notifications_created"`
 }
 
+// testPollTimeout is the long-polling timeout used by every test handler.
+const testPollTimeout = 100 * time.Millisecond
+
 func newTestHandler() (*memory.Store, http.Handler) {
 	store := memory.NewStore()
-	return store, httpadapter.NewHandler(application.NewCreateEvent(store))
+	return store, httpadapter.NewHandler(
+		application.NewCreateEvent(store),
+		application.NewGetNotifications(store, testPollTimeout),
+	)
 }
 
 func postEvent(handler http.Handler, body string) *httptest.ResponseRecorder {

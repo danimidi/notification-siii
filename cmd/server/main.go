@@ -15,6 +15,9 @@ import (
 	"notifications/internal/application"
 )
 
+// pollTimeout is how long GET /users/{id}/notifications waits for new notifications.
+const pollTimeout = 30 * time.Second
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -25,7 +28,10 @@ func run() error {
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "8080")
 
 	store := memory.NewStore()
-	handler := httpadapter.NewHandler(application.NewCreateEvent(store))
+	handler := httpadapter.NewHandler(
+		application.NewCreateEvent(store),
+		application.NewGetNotifications(store, pollTimeout),
+	)
 
 	srv := &http.Server{
 		Addr:              addr,
