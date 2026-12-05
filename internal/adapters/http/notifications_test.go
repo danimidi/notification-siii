@@ -280,3 +280,26 @@ func TestGetNotifications_ConcurrentWaitersAndCancellation(t *testing.T) {
 		})
 	})
 }
+
+func TestGetNotifications_CursorBeyondEnd_ReturnsBadRequestWithoutWaiting(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, handler := newTestHandler()
+		createEvent(t, handler, "e1", "u1")
+		createEvent(t, handler, "e2", "u1")
+		start := time.Now()
+
+		rec := getNotificationsWithin(t, time.Second, handler, "u1", "3")
+
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Errorf("responded after %v, want immediately", elapsed)
+		}
+		assertBadRequest(t, rec)
+
+		start = time.Now()
+		resp := decodeNotifications(t, getNotificationsWithin(t, time.Second, handler, "u1", "2"))
+
+		if elapsed := time.Since(start); elapsed < testPollTimeout || len(resp.Notifications) != 0 {
+			t.Errorf("cursor at the end: responded after %v with %+v, want an empty list at the %v timeout", elapsed, resp.Notifications, testPollTimeout)
+		}
+	})
+}
