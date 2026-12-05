@@ -80,3 +80,26 @@ func TestPostEvents_DuplicateUserIDs_CreatesOneNotificationPerUser(t *testing.T)
 		t.Errorf("notifications for u1 = %d, want 1", len(got))
 	}
 }
+
+func TestPostEvents_RetryWithSameBody_ReturnsOriginalResponse(t *testing.T) {
+	store, handler := newTestHandler()
+	body := `{"event_id":"e1","user_ids":["u1","u2"],"type":"order.shipped","payload":{"order_id":"42"}}`
+
+	first := postEvent(handler, body)
+	retry := postEvent(handler, body)
+
+	if first.Code != http.StatusCreated {
+		t.Fatalf("first status = %d, want %d", first.Code, http.StatusCreated)
+	}
+	if retry.Code != http.StatusOK {
+		t.Fatalf("retry status = %d, want %d", retry.Code, http.StatusOK)
+	}
+	if got, want := decodeEventResponse(t, retry), decodeEventResponse(t, first); got != want {
+		t.Errorf("retry response = %+v, want %+v", got, want)
+	}
+	for _, userID := range []string{"u1", "u2"} {
+		if got := store.NotificationsFor(userID); len(got) != 1 {
+			t.Errorf("notifications for %s = %d, want 1", userID, len(got))
+		}
+	}
+}
