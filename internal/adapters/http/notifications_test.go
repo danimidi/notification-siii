@@ -107,3 +107,24 @@ func TestGetNotifications_WaitingWithCursor_RespondsWhenNotificationArrives(t *t
 		}
 	})
 }
+
+func TestGetNotifications_CreatedBetweenRequests_ReturnedOnceImmediately(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, handler := newTestHandler()
+		createEvent(t, handler, "e1", "u1")
+		createEvent(t, handler, "e2", "u1")
+		cursor := decodeNotifications(t, getNotifications(handler, "u1", "")).NextCursor
+		createEvent(t, handler, "e3", "u1")
+		createEvent(t, handler, "e4", "u1")
+		start := time.Now()
+
+		resp := decodeNotifications(t, getNotifications(handler, "u1", cursor))
+
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Errorf("responded after %v, want immediately", elapsed)
+		}
+		if want := []notificationJSON{notification("e3"), notification("e4")}; !reflect.DeepEqual(resp.Notifications, want) {
+			t.Errorf("notifications = %+v, want %+v", resp.Notifications, want)
+		}
+	})
+}
