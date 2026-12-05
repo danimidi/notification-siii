@@ -214,3 +214,21 @@ func TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest(t *testi
 		}
 	})
 }
+
+func TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting(t *testing.T) {
+	for _, cursor := range []string{"abc", "1.5", "-1"} {
+		t.Run(cursor, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				_, handler := newTestHandler()
+				start := time.Now()
+
+				rec := getNotificationsWithin(t, time.Second, handler, "u1", cursor)
+
+				if elapsed := time.Since(start); elapsed != 0 {
+					t.Errorf("responded after %v, want immediately", elapsed)
+				}
+				assertBadRequest(t, rec)
+			})
+		})
+	}
+}
