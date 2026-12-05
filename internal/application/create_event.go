@@ -34,7 +34,12 @@ func NewCreateEvent(store NotificationStore) *CreateEvent {
 
 func (uc *CreateEvent) Execute(ctx context.Context, cmd CreateEventCommand) (CreateEventResult, error) {
 	notifications := make([]domain.Notification, 0, len(cmd.UserIDs))
+	seen := make(map[string]bool, len(cmd.UserIDs))
 	for _, userID := range cmd.UserIDs {
+		if seen[userID] {
+			continue
+		}
+		seen[userID] = true
 		notifications = append(notifications, domain.Notification{
 			EventID: cmd.EventID,
 			UserID:  userID,

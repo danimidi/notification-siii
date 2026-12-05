@@ -40,7 +40,7 @@ Un cliente necesita notificar algo a varios usuarios con una sola petición. `PO
 | ID | Criterio | Test que lo cubre |
 |----|----------|-------------------|
 | AC-01 | Dado un body válido con `event_id: "e1"` y `user_ids: ["u1","u2"]`, cuando se hace `POST /events`, entonces responde `201` con `{"id":"e1","notifications_created":2}`, y `u1` y `u2` tienen cada uno una notificación con el `event_id`, el `type` y el `payload` enviados. | `internal/adapters/http/events_test.go::TestPostEvents_ValidBody_CreatesNotificationPerUser` |
-| AC-02 | Dado `user_ids: ["u1","u1","u2"]`, cuando se hace `POST /events`, entonces responde `201` con `notifications_created: 2` y `u1` tiene exactamente una notificación de ese evento. | TBD |
+| AC-02 | Dado `user_ids: ["u1","u1","u2"]`, cuando se hace `POST /events`, entonces responde `201` con `notifications_created: 2` y `u1` tiene exactamente una notificación de ese evento. | `internal/adapters/http/events_test.go::TestPostEvents_DuplicateUserIDs_CreatesOneNotificationPerUser` |
 | AC-03 | Dado que `e1` ya se procesó, cuando se repite `POST /events` con el mismo body, entonces responde `200` con el mismo body que la primera vez y no se crean notificaciones nuevas. | TBD |
 | AC-04 | Dado que `e1` ya se procesó, cuando se envía `e1` con un `type`, `payload` o conjunto de `user_ids` distinto, entonces responde `409` y las notificaciones existentes no cambian. | TBD |
 | AC-05 | Dado `user_ids` ausente, vacío (`[]`) o con un elemento `""`, cuando se hace `POST /events`, entonces responde `400` con `{"error": ...}` y no se crean notificaciones. | TBD |
@@ -57,7 +57,7 @@ Un cliente necesita notificar algo a varios usuarios con una sola petición. `PO
 ## Trazabilidad AC → test
 
 - AC-01 → `internal/adapters/http/events_test.go::TestPostEvents_ValidBody_CreatesNotificationPerUser`
-- AC-02 → TBD
+- AC-02 → `internal/adapters/http/events_test.go::TestPostEvents_DuplicateUserIDs_CreatesOneNotificationPerUser`
 - AC-03 → TBD
 - AC-04 → TBD
 - AC-05 → TBD
