@@ -217,3 +217,29 @@ func TestPostEvents_InvalidEventFields_ReturnsBadRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestPostEvents_MalformedJSON_ReturnsBadRequest(t *testing.T) {
+	valid := `{"event_id":"e1","user_ids":["u1"],"type":"order.shipped","payload":{"order_id":"42"}}`
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"not JSON", `not json`},
+		{"truncated", `{"event_id":"e1","user_ids":["u1"`},
+		{"trailing data", valid + ` garbage`},
+		{"two objects", valid + valid},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, handler := newTestHandler()
+
+			rec := postEvent(handler, tt.body)
+
+			assertBadRequest(t, rec)
+			if got := store.NotificationsFor("u1"); len(got) != 0 {
+				t.Errorf("notifications for u1 = %d, want 0", len(got))
+			}
+		})
+	}
+}
