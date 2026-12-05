@@ -37,7 +37,11 @@ func (h *Handler) postEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, postEventResponse{
+	status := http.StatusOK
+	if result.Created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, postEventResponse{
 		ID:                   result.EventID,
 		NotificationsCreated: result.NotificationsCreated,
 	})

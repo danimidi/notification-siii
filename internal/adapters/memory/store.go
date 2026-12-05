@@ -8,24 +8,33 @@ import (
 	"notifications/internal/domain"
 )
 
-// Store keeps notifications in memory. It is safe for concurrent use.
+// Store keeps events and notifications in memory. It is safe for concurrent use.
 type Store struct {
 	mu     sync.Mutex
+	events map[string]domain.Event
 	byUser map[string][]domain.Notification
 }
 
 func NewStore() *Store {
-	return &Store{byUser: make(map[string][]domain.Notification)}
+	return &Store{
+		events: make(map[string]domain.Event),
+		byUser: make(map[string][]domain.Notification),
+	}
 }
 
-func (s *Store) Save(ctx context.Context, notifications []domain.Notification) error {
+func (s *Store) SaveEvent(ctx context.Context, event domain.Event, notifications []domain.Notification) (domain.Event, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if stored, ok := s.events[event.ID]; ok {
+		return stored, false, nil
+	}
+
+	s.events[event.ID] = event
 	for _, n := range notifications {
 		s.byUser[n.UserID] = append(s.byUser[n.UserID], n)
 	}
-	return nil
+	return event, true, nil
 }
 
 // NotificationsFor returns a copy of the user's notifications in creation order.
