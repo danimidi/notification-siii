@@ -232,3 +232,51 @@ func TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting(t *tes
 		})
 	}
 }
+
+func TestGetNotifications_ConcurrentWaitersAndCancellation(t *testing.T) {
+	t.Run("every waiter receives the notification", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, handler := newTestHandler()
+			start := time.Now()
+			done := make(chan *httptest.ResponseRecorder, 2)
+			for range 2 {
+				go func() { done <- getNotifications(handler, "u1", "") }()
+			}
+			synctest.Wait() // both requests are now waiting
+
+			createEvent(t, handler, "e1", "u1")
+
+			for range 2 {
+				resp := decodeNotifications(t, <-done)
+				if want := []notificationJSON{notification("e1")}; !reflect.DeepEqual(resp.Notifications, want) {
+					t.Errorf("notifications = %+v, want %+v", resp.Notifications, want)
+				}
+			}
+			if elapsed := time.Since(start); elapsed >= testPollTimeout {
+				t.Errorf("responded after %v, want before the %v timeout", elapsed, testPollTimeout)
+			}
+		})
+	})
+
+	t.Run("cancelled request stops waiting", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, handler := newTestHandler()
+			ctx, cancel := context.WithCancel(context.Background())
+			start := time.Now()
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() { done <- getNotificationsCtx(ctx, handler, "u1", "") }()
+			synctest.Wait() // the request is now waiting
+
+			cancel()
+			rec := <-done
+
+			if elapsed := time.Since(start); elapsed >= testPollTimeout {
+				t.Errorf("handler returned after %v, want before the %v timeout", elapsed, testPollTimeout)
+			}
+			// Spec decision: interrupted waits answer 503 so the client retries with its cursor.
+			if rec.Code != http.StatusServiceUnavailable {
+				t.Errorf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
+			}
+		})
+	})
+}
