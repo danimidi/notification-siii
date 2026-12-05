@@ -20,7 +20,7 @@ func (h *Handler) getUserNotifications(w http.ResponseWriter, r *http.Request) {
 	position := 0
 	if cursor := r.URL.Query().Get("cursor"); cursor != "" {
 		p, err := strconv.Atoi(cursor)
-		if err != nil {
+		if err != nil || p < 0 {
 			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid cursor"})
 			return
 		}

@@ -44,7 +44,7 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 | AC-04 | Dado un timeout de 100 ms y un cursor sin notificaciones posteriores, cuando se hace `GET` y no se crea nada, entonces responde `200` con `{"notifications": [], "next_cursor": <el mismo cursor>}` después de al menos 100 ms. | `internal/adapters/http/notifications_test.go::TestGetNotifications_TimeoutWithoutNewNotifications_ReturnsEmptyListAndSameCursor` |
 | AC-05 | Dado un timeout de 100 ms, `u1` sin notificaciones y una petición sin cursor, cuando vence el timeout, entonces responde `200` con `[]` y un `next_cursor`. Si después se crea `e1` para `u1`, un `GET` con ese cursor devuelve `e1`. | `internal/adapters/http/notifications_test.go::TestGetNotifications_UserWithoutNotifications_TimeoutCursorFindsLaterOnes` |
 | AC-06 | Dada una petición de `u1` esperando con timeout de 100 ms, cuando `POST /events` crea una notificación solo para `u2`, entonces la petición de `u1` responde `[]` al vencer el timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest` |
-| AC-07 | Dado `cursor=abc`, cuando se hace `GET /users/u1/notifications`, entonces responde `400` con `{"error": ...}` sin esperar el timeout. | TBD |
+| AC-07 | Dado `cursor=abc`, cuando se hace `GET /users/u1/notifications`, entonces responde `400` con `{"error": ...}` sin esperar el timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting` |
 | AC-08 | Dadas dos peticiones de `u1` esperando con el mismo cursor, cuando `POST /events` crea `e1` para `u1`, entonces ambas responden antes del timeout con `e1`. Si el cliente cancela una petición mientras espera, el handler termina antes del timeout. | TBD |
 
 ## Decisiones de diseño
@@ -63,5 +63,5 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 - AC-04 → `internal/adapters/http/notifications_test.go::TestGetNotifications_TimeoutWithoutNewNotifications_ReturnsEmptyListAndSameCursor`
 - AC-05 → `internal/adapters/http/notifications_test.go::TestGetNotifications_UserWithoutNotifications_TimeoutCursorFindsLaterOnes`
 - AC-06 → `internal/adapters/http/notifications_test.go::TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest`
-- AC-07 → TBD
+- AC-07 → `internal/adapters/http/notifications_test.go::TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting`
 - AC-08 → TBD
