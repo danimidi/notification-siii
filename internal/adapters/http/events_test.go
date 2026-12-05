@@ -188,3 +188,32 @@ func assertBadRequest(t *testing.T, rec *httptest.ResponseRecorder) {
 		t.Errorf("body = %q, want {\"error\": <non-empty>}", rec.Body.String())
 	}
 }
+
+func TestPostEvents_InvalidEventFields_ReturnsBadRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"missing event_id", `{"user_ids":["u1"],"type":"order.shipped","payload":{"order_id":"42"}}`},
+		{"empty event_id", `{"event_id":"","user_ids":["u1"],"type":"order.shipped","payload":{"order_id":"42"}}`},
+		{"missing type", `{"event_id":"e1","user_ids":["u1"],"payload":{"order_id":"42"}}`},
+		{"empty type", `{"event_id":"e1","user_ids":["u1"],"type":"","payload":{"order_id":"42"}}`},
+		{"missing payload", `{"event_id":"e1","user_ids":["u1"],"type":"order.shipped"}`},
+		{"null payload", `{"event_id":"e1","user_ids":["u1"],"type":"order.shipped","payload":null}`},
+		{"array payload", `{"event_id":"e1","user_ids":["u1"],"type":"order.shipped","payload":[]}`},
+		{"string payload", `{"event_id":"e1","user_ids":["u1"],"type":"order.shipped","payload":"x"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, handler := newTestHandler()
+
+			rec := postEvent(handler, tt.body)
+
+			assertBadRequest(t, rec)
+			if got := store.NotificationsFor("u1"); len(got) != 0 {
+				t.Errorf("notifications for u1 = %d, want 0", len(got))
+			}
+		})
+	}
+}
