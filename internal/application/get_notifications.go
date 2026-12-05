@@ -25,3 +25,20 @@ type GetNotifications struct {
 func NewGetNotifications(store NotificationReader, timeout time.Duration) *GetNotifications {
 	return &GetNotifications{store: store, timeout: timeout}
 }
+
+type GetNotificationsResult struct {
+	Notifications []domain.Notification
+	// NextPosition is where the next read should start.
+	NextPosition int
+}
+
+func (uc *GetNotifications) Execute(ctx context.Context, userID string, position int) (GetNotificationsResult, error) {
+	notifications, _, err := uc.store.NotificationsAfter(ctx, userID, position)
+	if err != nil {
+		return GetNotificationsResult{}, err
+	}
+	return GetNotificationsResult{
+		Notifications: notifications,
+		NextPosition:  position + len(notifications),
+	}, nil
+}

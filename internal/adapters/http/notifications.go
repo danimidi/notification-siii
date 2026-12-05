@@ -1,0 +1,34 @@
+package httpadapter
+
+import (
+	"net/http"
+	"strconv"
+)
+
+type notificationJSON struct {
+	EventID string         `json:"event_id"`
+	Type    string         `json:"type"`
+	Payload map[string]any `json:"payload"`
+}
+
+type notificationsResponse struct {
+	Notifications []notificationJSON `json:"notifications"`
+	NextCursor    string             `json:"next_cursor"`
+}
+
+func (h *Handler) getUserNotifications(w http.ResponseWriter, r *http.Request) {
+	result, err := h.getNotifications.Execute(r.Context(), r.PathValue("id"), 0)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal error"})
+		return
+	}
+
+	resp := notificationsResponse{
+		Notifications: make([]notificationJSON, 0, len(result.Notifications)),
+		NextCursor:    strconv.Itoa(result.NextPosition),
+	}
+	for _, n := range result.Notifications {
+		resp.Notifications = append(resp.Notifications, notificationJSON{EventID: n.EventID, Type: n.Type, Payload: n.Payload})
+	}
+	writeJSON(w, http.StatusOK, resp)
+}

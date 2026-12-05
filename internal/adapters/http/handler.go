@@ -17,6 +17,7 @@ type Handler struct {
 func NewHandler(createEvent *application.CreateEvent, getNotifications *application.GetNotifications) *Handler {
 	h := &Handler{mux: http.NewServeMux(), createEvent: createEvent, getNotifications: getNotifications}
 	h.mux.HandleFunc("POST /events", h.postEvents)
+	h.mux.HandleFunc("GET /users/{id}/notifications", h.getUserNotifications)
 	return h
 }
 
