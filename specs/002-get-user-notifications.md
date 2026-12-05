@@ -41,7 +41,7 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 | AC-01 | Dado que `u1` tiene las notificaciones de `e1` y `e2`, cuando se hace `GET /users/u1/notifications` sin cursor, entonces responde `200` de inmediato con ambas en orden (`e1`, `e2`) y un `next_cursor` no vacío. | `internal/adapters/http/notifications_test.go::TestGetNotifications_WithoutCursor_ReturnsExistingNotificationsImmediately` |
 | AC-02 | Dado el `next_cursor` de AC-01 y una petición esperando con él, cuando `POST /events` crea `e3` para `u1`, entonces la petición responde antes del timeout con solo `e3` y un `next_cursor` distinto del enviado. | `internal/adapters/http/notifications_test.go::TestGetNotifications_WaitingWithCursor_RespondsWhenNotificationArrives` |
 | AC-03 | Dado el `next_cursor` de AC-01, cuando se crean `e3` y `e4` para `u1` sin ninguna petición abierta y después se hace `GET` con ese cursor, entonces responde de inmediato con `e3` y `e4`, sin `e1` ni `e2`. | `internal/adapters/http/notifications_test.go::TestGetNotifications_CreatedBetweenRequests_ReturnedOnceImmediately` |
-| AC-04 | Dado un timeout de 100 ms y un cursor sin notificaciones posteriores, cuando se hace `GET` y no se crea nada, entonces responde `200` con `{"notifications": [], "next_cursor": <el mismo cursor>}` después de al menos 100 ms. | TBD |
+| AC-04 | Dado un timeout de 100 ms y un cursor sin notificaciones posteriores, cuando se hace `GET` y no se crea nada, entonces responde `200` con `{"notifications": [], "next_cursor": <el mismo cursor>}` después de al menos 100 ms. | `internal/adapters/http/notifications_test.go::TestGetNotifications_TimeoutWithoutNewNotifications_ReturnsEmptyListAndSameCursor` |
 | AC-05 | Dado un timeout de 100 ms, `u1` sin notificaciones y una petición sin cursor, cuando vence el timeout, entonces responde `200` con `[]` y un `next_cursor`. Si después se crea `e1` para `u1`, un `GET` con ese cursor devuelve `e1`. | TBD |
 | AC-06 | Dada una petición de `u1` esperando con timeout de 100 ms, cuando `POST /events` crea una notificación solo para `u2`, entonces la petición de `u1` responde `[]` al vencer el timeout. | TBD |
 | AC-07 | Dado `cursor=abc`, cuando se hace `GET /users/u1/notifications`, entonces responde `400` con `{"error": ...}` sin esperar el timeout. | TBD |
@@ -60,7 +60,7 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 - AC-01 → `internal/adapters/http/notifications_test.go::TestGetNotifications_WithoutCursor_ReturnsExistingNotificationsImmediately`
 - AC-02 → `internal/adapters/http/notifications_test.go::TestGetNotifications_WaitingWithCursor_RespondsWhenNotificationArrives`
 - AC-03 → `internal/adapters/http/notifications_test.go::TestGetNotifications_CreatedBetweenRequests_ReturnedOnceImmediately`
-- AC-04 → TBD
+- AC-04 → `internal/adapters/http/notifications_test.go::TestGetNotifications_TimeoutWithoutNewNotifications_ReturnsEmptyListAndSameCursor`
 - AC-05 → TBD
 - AC-06 → TBD
 - AC-07 → TBD

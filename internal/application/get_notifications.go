@@ -33,6 +33,9 @@ type GetNotificationsResult struct {
 }
 
 func (uc *GetNotifications) Execute(ctx context.Context, userID string, position int) (GetNotificationsResult, error) {
+	timer := time.NewTimer(uc.timeout)
+	defer timer.Stop()
+
 	for {
 		notifications, changed, err := uc.store.NotificationsAfter(ctx, userID, position)
 		if err != nil {
@@ -47,6 +50,8 @@ func (uc *GetNotifications) Execute(ctx context.Context, userID string, position
 
 		select {
 		case <-changed:
+		case <-timer.C:
+			return GetNotificationsResult{NextPosition: position}, nil
 		case <-ctx.Done():
 			return GetNotificationsResult{}, ctx.Err()
 		}
