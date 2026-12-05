@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 
+	"notifications/internal/application"
 	"notifications/internal/domain"
 )
 
@@ -48,7 +49,11 @@ func (s *Store) NotificationsAfter(ctx context.Context, userID string, position 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if all := s.byUser[userID]; position < len(all) {
+	all := s.byUser[userID]
+	if position > len(all) {
+		return nil, nil, application.ErrPositionOutOfRange
+	}
+	if position < len(all) {
 		return slices.Clone(all[position:]), nil, nil
 	}
 

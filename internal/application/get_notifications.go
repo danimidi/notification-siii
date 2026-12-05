@@ -2,16 +2,22 @@ package application
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"notifications/internal/domain"
 )
 
+// ErrPositionOutOfRange means the position is beyond the user's notifications.
+var ErrPositionOutOfRange = errors.New("position beyond the user's notifications")
+
 // NotificationReader reads a user's notifications in creation order.
 type NotificationReader interface {
 	// NotificationsAfter returns the user's notifications after position.
 	// When there are none, it also returns a channel that is closed as soon
-	// as new notifications are saved for that user.
+	// as new notifications are saved for that user. It returns
+	// ErrPositionOutOfRange when position is greater than the number of
+	// notifications the user has.
 	NotificationsAfter(ctx context.Context, userID string, position int) ([]domain.Notification, <-chan struct{}, error)
 }
 

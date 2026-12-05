@@ -1,8 +1,11 @@
 package httpadapter
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
+
+	"notifications/internal/application"
 )
 
 type notificationJSON struct {
@@ -32,6 +35,10 @@ func (h *Handler) getUserNotifications(w http.ResponseWriter, r *http.Request) {
 		// The client went away or the server is shutting down: the client
 		// can retry with the same cursor without losing notifications.
 		writeJSON(w, http.StatusServiceUnavailable, errorResponse{Error: "request cancelled"})
+		return
+	}
+	if errors.Is(err, application.ErrPositionOutOfRange) {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid cursor"})
 		return
 	}
 	if err != nil {

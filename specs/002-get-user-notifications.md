@@ -46,7 +46,7 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 | AC-06 | Dada una petición de `u1` esperando con timeout de 100 ms, cuando `POST /events` crea una notificación solo para `u2`, entonces la petición de `u1` responde `[]` al vencer el timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest` |
 | AC-07 | Dado `cursor=abc`, cuando se hace `GET /users/u1/notifications`, entonces responde `400` con `{"error": ...}` sin esperar el timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting` |
 | AC-08 | Dadas dos peticiones de `u1` esperando con el mismo cursor, cuando `POST /events` crea `e1` para `u1`, entonces ambas responden antes del timeout con `e1`. Si el cliente cancela una petición mientras espera, el handler termina antes del timeout. | `internal/adapters/http/notifications_test.go::TestGetNotifications_ConcurrentWaitersAndCancellation` |
-| AC-09 | Dado que `u1` tiene 2 notificaciones, cuando se hace `GET /users/u1/notifications?cursor=3`, entonces responde `400` con `{"error": ...}` sin esperar el timeout. Con `cursor=2` (igual al total) es válido y espera. | TBD |
+| AC-09 | Dado que `u1` tiene 2 notificaciones, cuando se hace `GET /users/u1/notifications?cursor=3`, entonces responde `400` con `{"error": ...}` sin esperar el timeout. Con `cursor=2` (igual al total) es válido y espera. | `internal/adapters/http/notifications_test.go::TestGetNotifications_CursorBeyondEnd_ReturnsBadRequestWithoutWaiting` |
 
 ## Decisiones de diseño
 
@@ -66,4 +66,4 @@ Un cliente quiere recibir las notificaciones de un usuario casi en tiempo real s
 - AC-06 → `internal/adapters/http/notifications_test.go::TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest`
 - AC-07 → `internal/adapters/http/notifications_test.go::TestGetNotifications_MalformedCursor_ReturnsBadRequestWithoutWaiting`
 - AC-08 → `internal/adapters/http/notifications_test.go::TestGetNotifications_ConcurrentWaitersAndCancellation`
-- AC-09 → TBD
+- AC-09 → `internal/adapters/http/notifications_test.go::TestGetNotifications_CursorBeyondEnd_ReturnsBadRequestWithoutWaiting`
