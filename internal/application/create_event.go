@@ -53,6 +53,9 @@ func (uc *CreateEvent) Execute(ctx context.Context, cmd CreateEventCommand) (Cre
 	if err != nil {
 		return CreateEventResult{}, err
 	}
+	if !created && !stored.SameContent(event) {
+		return CreateEventResult{}, domain.ErrEventConflict
+	}
 	return CreateEventResult{
 		EventID:              stored.ID,
 		NotificationsCreated: len(stored.UserIDs),

@@ -137,3 +137,15 @@ func TestPostEvents_SameIDWithDifferentContent_ReturnsConflict(t *testing.T) {
 		})
 	}
 }
+
+// Covers the spec design decision: recipients are compared as a set.
+func TestPostEvents_RetryWithReorderedUserIDs_ReturnsOriginalResponse(t *testing.T) {
+	_, handler := newTestHandler()
+	postEvent(handler, `{"event_id":"e1","user_ids":["u1","u2"],"type":"order.shipped","payload":{"order_id":"42"}}`)
+
+	rec := postEvent(handler, `{"event_id":"e1","user_ids":["u2","u1","u2"],"type":"order.shipped","payload":{"order_id":"42"}}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
