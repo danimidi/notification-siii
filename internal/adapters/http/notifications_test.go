@@ -175,3 +175,22 @@ func TestGetNotifications_TimeoutWithoutNewNotifications_ReturnsEmptyListAndSame
 		}
 	})
 }
+
+func TestGetNotifications_UserWithoutNotifications_TimeoutCursorFindsLaterOnes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, handler := newTestHandler()
+
+		first := decodeNotifications(t, getNotificationsWithin(t, time.Second, handler, "u1", ""))
+
+		if len(first.Notifications) != 0 || first.NextCursor == "" {
+			t.Fatalf("response = %+v, want no notifications and a next_cursor", first)
+		}
+
+		createEvent(t, handler, "e1", "u1")
+		second := decodeNotifications(t, getNotifications(handler, "u1", first.NextCursor))
+
+		if want := []notificationJSON{notification("e1")}; !reflect.DeepEqual(second.Notifications, want) {
+			t.Errorf("notifications = %+v, want %+v", second.Notifications, want)
+		}
+	})
+}
