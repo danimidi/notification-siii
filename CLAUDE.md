@@ -31,3 +31,27 @@
 - Sé crítico. Revisa concurrencia, errores ignorados, casos límite y tests que nunca podrían fallar.
 
 ## Proyecto
+
+Servicio de notificaciones en Go con los datos en memoria, sin base de datos ni servicios externos.
+
+### Endpoints
+
+- `POST /events`: crea un evento que genera notificaciones.
+- `GET /users/{id}/notifications`: devuelve las notificaciones de un usuario en tiempo real con long polling. La petición queda abierta hasta que llega una notificación o vence el tiempo de espera.
+- El formato de los payloads, los códigos de respuesta y el timeout del long polling se definen en las specs, no aquí.
+
+### Arquitectura hexagonal
+
+- **Dominio**: entidades y reglas de negocio en Go puro. No importa `net/http` ni ningún adaptador.
+- **Puertos**: interfaces que define el dominio o la capa de aplicación, como el almacenamiento de eventos y notificaciones o la espera de notificaciones nuevas.
+- **Adaptadores de entrada**: handlers HTTP. Solo traducen HTTP ↔ casos de uso, sin lógica de negocio.
+- **Adaptadores de salida**: implementación en memoria de los puertos.
+- Las dependencias apuntan hacia el dominio. El cableado se hace en `main`.
+- Crea un puerto solo cuando haya un adaptador real o un test que lo necesite.
+
+### Tests y concurrencia
+
+- Dominio y casos de uso: tests unitarios con dobles de los puertos.
+- Adaptadores HTTP: tests con `net/http/httptest`.
+- El almacenamiento en memoria y el long polling son concurrentes. Protege el estado compartido, respeta la cancelación del `context` de la petición y no dejes goroutines colgadas.
+- Ejecuta siempre `go test -race ./...`. Antes de dar algo por terminado, también `go vet ./...` y `gofmt`.
