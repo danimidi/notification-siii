@@ -2,7 +2,7 @@
 
 ## Estado
 
-Approved
+Implemented
 
 ## Contexto y objetivo
 
