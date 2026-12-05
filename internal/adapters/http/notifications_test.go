@@ -1,11 +1,13 @@
 package httpadapter_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -37,12 +39,16 @@ func notification(eventID string) notificationJSON {
 }
 
 func getNotifications(handler http.Handler, userID, cursor string) *httptest.ResponseRecorder {
+	return getNotificationsCtx(context.Background(), handler, userID, cursor)
+}
+
+func getNotificationsCtx(ctx context.Context, handler http.Handler, userID, cursor string) *httptest.ResponseRecorder {
 	target := "/users/" + userID + "/notifications"
 	if cursor != "" {
 		target += "?cursor=" + url.QueryEscape(cursor)
 	}
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil))
 	return rec
 }
 
@@ -56,6 +62,25 @@ func decodeNotifications(t *testing.T, rec *httptest.ResponseRecorder) notificat
 		t.Fatalf("decode response %q: %v", rec.Body.String(), err)
 	}
 	return resp
+}
+
+// getNotificationsWithin runs the request and fails the test if it does not
+// respond within limit. A stuck request is cancelled so the bubble can end.
+func getNotificationsWithin(t *testing.T, limit time.Duration, handler http.Handler, userID, cursor string) *httptest.ResponseRecorder {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- getNotificationsCtx(ctx, handler, userID, cursor) }()
+	select {
+	case rec := <-done:
+		return rec
+	case <-time.After(limit):
+		cancel()
+		<-done
+		t.Fatalf("no response after %v", limit)
+		return nil
+	}
 }
 
 // Tests run inside synctest bubbles: time is fake, so timeouts elapse
@@ -125,6 +150,28 @@ func TestGetNotifications_CreatedBetweenRequests_ReturnedOnceImmediately(t *test
 		}
 		if want := []notificationJSON{notification("e3"), notification("e4")}; !reflect.DeepEqual(resp.Notifications, want) {
 			t.Errorf("notifications = %+v, want %+v", resp.Notifications, want)
+		}
+	})
+}
+
+func TestGetNotifications_TimeoutWithoutNewNotifications_ReturnsEmptyListAndSameCursor(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, handler := newTestHandler()
+		createEvent(t, handler, "e1", "u1")
+		cursor := decodeNotifications(t, getNotifications(handler, "u1", "")).NextCursor
+		start := time.Now()
+
+		rec := getNotificationsWithin(t, time.Second, handler, "u1", cursor)
+
+		if elapsed := time.Since(start); elapsed < testPollTimeout {
+			t.Errorf("responded after %v, want at least %v", elapsed, testPollTimeout)
+		}
+		if !strings.Contains(rec.Body.String(), `"notifications":[]`) {
+			t.Errorf("body = %s, want notifications as an empty JSON list", rec.Body.String())
+		}
+		resp := decodeNotifications(t, rec)
+		if len(resp.Notifications) != 0 || resp.NextCursor != cursor {
+			t.Errorf("response = %+v, want {Notifications:[] NextCursor:%s}", resp, cursor)
 		}
 	})
 }
