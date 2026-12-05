@@ -81,3 +81,29 @@ func TestGetNotifications_WithoutCursor_ReturnsExistingNotificationsImmediately(
 		}
 	})
 }
+
+func TestGetNotifications_WaitingWithCursor_RespondsWhenNotificationArrives(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, handler := newTestHandler()
+		createEvent(t, handler, "e1", "u1")
+		createEvent(t, handler, "e2", "u1")
+		cursor := decodeNotifications(t, getNotifications(handler, "u1", "")).NextCursor
+
+		start := time.Now()
+		done := make(chan *httptest.ResponseRecorder)
+		go func() { done <- getNotifications(handler, "u1", cursor) }()
+		synctest.Wait() // the request is now waiting
+		createEvent(t, handler, "e3", "u1")
+		resp := decodeNotifications(t, <-done)
+
+		if elapsed := time.Since(start); elapsed >= testPollTimeout {
+			t.Errorf("responded after %v, want before the %v timeout", elapsed, testPollTimeout)
+		}
+		if want := []notificationJSON{notification("e3")}; !reflect.DeepEqual(resp.Notifications, want) {
+			t.Errorf("notifications = %+v, want %+v", resp.Notifications, want)
+		}
+		if resp.NextCursor == cursor {
+			t.Errorf("next_cursor = %q, want a cursor different from the one sent", resp.NextCursor)
+		}
+	})
+}
