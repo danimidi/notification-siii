@@ -194,3 +194,23 @@ func TestGetNotifications_UserWithoutNotifications_TimeoutCursorFindsLaterOnes(t
 		}
 	})
 }
+
+func TestGetNotifications_NotificationForAnotherUser_DoesNotWakeRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, handler := newTestHandler()
+		start := time.Now()
+		done := make(chan *httptest.ResponseRecorder, 1)
+		go func() { done <- getNotifications(handler, "u1", "") }()
+		synctest.Wait() // the request is now waiting
+
+		createEvent(t, handler, "e1", "u2")
+		resp := decodeNotifications(t, <-done)
+
+		if elapsed := time.Since(start); elapsed < testPollTimeout {
+			t.Errorf("responded after %v, want at the %v timeout", elapsed, testPollTimeout)
+		}
+		if len(resp.Notifications) != 0 {
+			t.Errorf("notifications = %+v, want none", resp.Notifications)
+		}
+	})
+}
